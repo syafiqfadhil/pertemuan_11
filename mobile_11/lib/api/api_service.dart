@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
@@ -27,18 +28,11 @@ class ApiException implements Exception {
 class ApiService {
   ApiService._();
 
-  // ================================================================
-  //  BAGIAN 1 — "Mesin" request: header, kirim, baca JSON, cek error
-  // ================================================================
-
-  /// Header untuk setiap request.
-  /// Firebase ID token dikirim sebagai Bearer token → backend tahu siapa kita.
   static Future<Map<String, String>> _headers() async {
     final user = FirebaseAuth.instance.currentUser;
     if (user == null) {
       throw ApiException('Anda belum login', statusCode: 401);
     }
-    // getIdToken() otomatis memperbarui token jika sudah kedaluwarsa (berlaku 1 jam)
     final idToken = await user.getIdToken();
     return {
       'Authorization': 'Bearer $idToken',
@@ -47,8 +41,6 @@ class ApiService {
     };
   }
 
-  /// Kirim request lalu kembalikan JSON respons (Map).
-  /// Melempar [ApiException] jika gagal.
   static Future<Map<String, dynamic>> _send(
     String method,
     String path, {
@@ -72,7 +64,6 @@ class ApiService {
     } on TimeoutException {
       throw ApiException('Server tidak merespons. Coba lagi nanti.');
     } on http.ClientException catch (e) {
-      // Server mati, IP salah, beda jaringan WiFi, dsb.
       throw ApiException(
         'Tidak bisa terhubung ke server (${ApiConfig.baseUrl}).\n${e.message}',
       );
@@ -105,10 +96,6 @@ class ApiService {
     return json;
   }
 
-  // ================================================================
-  //  BAGIAN 2 — Endpoint: satu fungsi untuk satu endpoint
-  // ================================================================
-
   /// POST /api/me/login — catat login & ambil profil dari MySQL.
   static Future<UserProfile> login() async {
     final json = await _send('POST', '/me/login');
@@ -128,6 +115,7 @@ class ApiService {
     required String prodi,
     int? angkatan,
     String? phone,
+    String? photoUrl,
   }) async {
     final json = await _send(
       'PUT',
@@ -138,9 +126,60 @@ class ApiService {
         'prodi': prodi,
         'angkatan': angkatan,
         'phone': phone,
+        'photo_url': photoUrl,
       },
     );
     return UserProfile.fromJson(json['data'] as Map<String, dynamic>);
+  }
+
+  /// POST /api/me/photo — upload foto profil ke backend sendiri.
+  /// Mengembalikan photo_url baru dari server.
+  static Future<String> uploadProfilePhoto(File photo) async {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) {
+      throw ApiException('Anda belum login', statusCode: 401);
+    }
+    final idToken = await user.getIdToken();
+
+    final request = http.MultipartRequest(
+      'POST',
+      Uri.parse('${ApiConfig.baseUrl}/me/photo'),
+    );
+    request.headers['Authorization'] = 'Bearer $idToken';
+    request.headers['Accept'] = 'application/json';
+    request.files.add(await http.MultipartFile.fromPath('photo', photo.path));
+
+    http.Response response;
+    try {
+      final streamed = await request.send().timeout(ApiConfig.timeout);
+      response = await http.Response.fromStream(streamed);
+    } on TimeoutException {
+      throw ApiException('Server tidak merespons. Coba lagi nanti.');
+    } on http.ClientException catch (e) {
+      throw ApiException(
+        'Tidak bisa terhubung ke server (${ApiConfig.baseUrl}).\n${e.message}',
+      );
+    }
+
+    debugPrint('[API] POST /me/photo → ${response.statusCode}');
+
+    Map<String, dynamic> json;
+    try {
+      json = jsonDecode(response.body) as Map<String, dynamic>;
+    } on FormatException {
+      throw ApiException(
+        'Respons server bukan JSON (status ${response.statusCode})',
+        statusCode: response.statusCode,
+      );
+    }
+
+    if (json['success'] != true) {
+      throw ApiException(
+        json['message']?.toString() ?? 'Gagal upload foto',
+        statusCode: response.statusCode,
+      );
+    }
+    return (json['data'] as Map<String, dynamic>)['photo_url'] as String;
   }
 
   /// POST /api/me/devices — daftarkan FCM token HP ini.
@@ -148,10 +187,7 @@ class ApiService {
     await _send(
       'POST',
       '/me/devices',
-      body: {
-        'fcm_token': fcmToken,
-        'platform': defaultTargetPlatform.name, // "android" / "iOS"
-      },
+      body: {'fcm_token': fcmToken, 'platform': defaultTargetPlatform.name},
     );
   }
 
