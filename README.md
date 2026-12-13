@@ -65,6 +65,7 @@ saat notifikasi dibuka.
 - Hasil: Setelah login, profil mahasiswa tampil di Dashboard sesuai data
   di database MySQL, dan device FCM otomatis terdaftar ke backend.
 - Screenshot: `screenshots/dashboard.png`
+  
   ![Dashboard User](screenshots/dashboard.png)
 
 2. Pengujian Kirim Notifikasi dari Web Admin
@@ -73,6 +74,7 @@ saat notifikasi dibuka.
   Response menampilkan `success: true` dengan status pengiriman FCM
   berhasil ke device penerima.
 - Screenshot: `screenshots/web-send-notif.png`
+  
   ![Kirim Notifikasi dari Web Admin](screenshots/web-send-notif.png)
 
 3. Pengujian Notifikasi Masuk & Dibaca Otomatis di Aplikasi
@@ -82,6 +84,7 @@ saat notifikasi dibuka.
   Saat notifikasi dibuka, statusnya otomatis berubah menjadi sudah dibaca
   tanpa perlu menekan tombol tandai dibaca secara manual.
 - Screenshot: `screenshots/notif.png`
+  
   ![Notifikasi Masuk di Aplikasi](screenshots/notif.png)
 
 4. Pengujian Riwayat Notifikasi — Status Dibaca 1/1
@@ -92,6 +95,7 @@ saat notifikasi dibuka.
   berhasil terkirim ke 1 device dan sudah dibaca oleh 1 penerima, tercatat
   otomatis setelah notifikasi dibuka di aplikasi.
 - Screenshot: `screenshots/web-riwayat.png`
+
   ![Riwayat Notifikasi](screenshots/web-riwayat.png)
 
 5. Pengujian Daftar Device di Web Admin
@@ -99,5 +103,6 @@ saat notifikasi dibuka.
 - Hasil: Halaman Devices menampilkan 6 device yang terdaftar di Web Admin lengkap dengan pemilik, platform, dan potongan
   `fcm_token` masing-masing device.
 - Screenshot: `screenshots/web-device.png`
+  
   ![Daftar Device](screenshots/web-device.png)
 
