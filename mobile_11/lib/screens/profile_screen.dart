@@ -1,4 +1,7 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:mobile_11/api/api_service.dart';
 import 'package:mobile_11/models/user_profile.dart';
 
@@ -23,14 +26,38 @@ class _ProfileScreenState extends State<ProfileScreen> {
   );
   late final _phone = TextEditingController(text: widget.profile.phone);
 
+  late String? _photoUrl = widget.profile.photoUrl;
   bool _saving = false;
+  bool _uploadingPhoto = false;
   String? _error;
 
   /// Error per field dari server (422 / 409), contoh {"nim": "NIM sudah terdaftar"}
   Map<String, String> _serverErrors = {};
 
+  Future<void> _uploadFotoProfil() async {
+    final picker = ImagePicker();
+    final foto = await picker.pickImage(source: ImageSource.gallery);
+    if (foto == null) return;
+
+    setState(() {
+      _uploadingPhoto = true;
+      _error = null;
+    });
+    try {
+      final url = await ApiService.uploadProfilePhoto(File(foto.path));
+      if (!mounted) return;
+      setState(() => _photoUrl = url);
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('Foto profil terupload')));
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      setState(() => _error = e.message);
+    } finally {
+      if (mounted) setState(() => _uploadingPhoto = false);
+    }
+  }
+
   Future<void> _save() async {
-    // 1. Validasi di sisi aplikasi dulu (hemat request)
     if (!_formKey.currentState!.validate()) return;
 
     setState(() {
@@ -39,20 +66,19 @@ class _ProfileScreenState extends State<ProfileScreen> {
       _serverErrors = {};
     });
     try {
-      // 2. Kirim ke API
       final updated = await ApiService.updateProfile(
         name: _name.text.trim(),
         nim: _nim.text.trim(),
         prodi: _prodi.text.trim(),
         angkatan: int.tryParse(_angkatan.text.trim()),
         phone: _phone.text.trim().isEmpty ? null : _phone.text.trim(),
+        photoUrl: _photoUrl,
       );
       if (!mounted) return;
       ScaffoldMessenger.of(context)
           .showSnackBar(const SnackBar(content: Text('Profil tersimpan')));
       Navigator.pop(context, updated);
     } on ApiException catch (e) {
-      // 3. Validasi di sisi server (misalnya NIM sudah dipakai orang lain)
       setState(() {
         _error = e.message;
         _serverErrors = e.fieldErrors;
@@ -75,6 +101,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final hasPhoto =
+        _photoUrl != null &&
+        _photoUrl!.trim().isNotEmpty &&
+        !_photoUrl!.startsWith('blob:');
+
     return Scaffold(
       appBar: AppBar(title: const Text('Profil Saya')),
       body: Form(
@@ -82,6 +113,53 @@ class _ProfileScreenState extends State<ProfileScreen> {
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
+            Center(
+              child: GestureDetector(
+                onTap: _uploadingPhoto ? null : _uploadFotoProfil,
+                child: Stack(
+                  children: [
+                    CircleAvatar(
+                      radius: 48,
+                      backgroundImage: hasPhoto
+                          ? NetworkImage(_photoUrl!)
+                          : null,
+                      child: hasPhoto
+                          ? null
+                          : const Icon(Icons.person, size: 48),
+                    ),
+                    Positioned(
+                      right: 0,
+                      bottom: 0,
+                      child: CircleAvatar(
+                        radius: 16,
+                        backgroundColor: Theme.of(context).colorScheme.primary,
+                        child: _uploadingPhoto
+                            ? const SizedBox(
+                                width: 16,
+                                height: 16,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: Colors.white,
+                                ),
+                              )
+                            : const Icon(
+                                Icons.camera_alt,
+                                size: 16,
+                                color: Colors.white,
+                              ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 8),
+            const Text(
+              'Ketuk foto untuk ganti',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: Colors.grey),
+            ),
+            const SizedBox(height: 16),
             Text(
               widget.profile.email,
               style: const TextStyle(color: Colors.grey),
