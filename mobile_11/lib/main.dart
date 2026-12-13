@@ -5,7 +5,7 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:mobile_11/firebase_options.dart';
 import 'package:mobile_11/notification_service.dart';
 import 'package:mobile_11/screens/dashboard_screen.dart';
-
+import 'package:mobile_11/screens/login_page.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -57,7 +57,7 @@ class AuthWrapper extends StatelessWidget {
           );
         }
 
-        return const Scaffold(body: Center(child: Text('Halaman Login')));
+        return const LoginPage();
       },
     );
   }
