@@ -1,5 +1,6 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:mobile_11/screens/register_screen.dart';
 
 class LoginPage extends StatefulWidget {
   const LoginPage({super.key});
@@ -38,7 +39,7 @@ class _LoginPageState extends State<LoginPage> {
       String message = 'Login gagal. Periksa email dan password';
       if (e.code == 'invalid-credential' || e.code == 'user-not-found') {
         message = 'Email atau password salah / belum terdaftar di Firebase';
-      } else if (e.code == 'wrong-passord') {
+      } else if (e.code == 'wrong-password') {
         message = 'Password yang dimasukkan salah';
       } else if (e.code == 'invalid-email') {
         message = 'Format email tidak valid';
@@ -58,16 +59,16 @@ class _LoginPageState extends State<LoginPage> {
       appBar: AppBar(title: const Text('Login Firebase'), centerTitle: true),
       body: Center(
         child: SingleChildScrollView(
-          padding: EdgeInsets.all(24),
+          padding: const EdgeInsets.all(24),
           child: Form(
             key: _formKey,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Icon(Icons.lock_person, size: 72, color: Colors.blue),
-                SizedBox(height: 16),
-                Text(
-                  'Masuk dengan Akun Firebase',
+                const Icon(Icons.lock_person, size: 72, color: Colors.green),
+                const SizedBox(height: 16),
+                const Text(
+                  'Masuk dengan Akun Anda',
                   textAlign: TextAlign.center,
                   style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
                 ),
@@ -132,6 +133,20 @@ class _LoginPageState extends State<LoginPage> {
                           )
                         : const Text('Masuk'),
                   ),
+                ),
+                const SizedBox(height: 12),
+                TextButton(
+                  onPressed: _isLoading
+                      ? null
+                      : () {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => const RegisterScreen(),
+                            ),
+                          );
+                        },
+                  child: const Text('Belum punya akun? Daftar'),
                 ),
               ],
             ),
