@@ -9,6 +9,7 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:mobile_11/api/api_service.dart';
 import 'package:mobile_11/firebase_options.dart';
 import 'package:mobile_11/notification_detail_screen.dart';
+import 'package:mobile_11/screens/chat_room_screen.dart';
 
 /// Kunci global Navigator, supaya kita bisa pindah halaman
 /// dari luar widget (misalnya saat notifikasi di-klik).
@@ -52,7 +53,7 @@ class NotificationService {
     }
   }
 
-  /// Channel Android (Android 8+ wajib punya channel).
+  /// Channel Android (Android 8 wajib punya channel).
   /// ID ini HARUS sama dengan yang ada di AndroidManifest.xml
   /// dan di payload Postman ("channel_id").
   static const AndroidNotificationChannel _channel = AndroidNotificationChannel(
@@ -63,7 +64,7 @@ class NotificationService {
   );
 
   static Future<void> init() async {
-    // 1. Minta izin notifikasi (Android 13+ akan muncul dialog izin)
+    // 1. Minta izin notifikasi (Android 13 akan muncul dialog izin)
     final settings = await _messaging.requestPermission(
       alert: true,
       badge: true,
@@ -71,7 +72,7 @@ class NotificationService {
     );
     debugPrint('[FCM] Status izin: ${settings.authorizationStatus}');
 
-    // 2. Inisialisasi flutter_local_notifications + buat channel
+    // 2. Inisialisasi flutter_local_notifications  buat channel
     const androidInit = AndroidInitializationSettings('@mipmap/ic_launcher');
     await _localNotif.initialize(
       settings: const InitializationSettings(android: androidInit),
@@ -143,10 +144,18 @@ class NotificationService {
     debugPrint('[FCM] Pesan FOREGROUND: ${message.notification?.title}');
     _foregroundController.add(message); // [Materi 9]
     final notification = message.notification;
-    if (notification == null) return;
+        if (notification == null) return; // contoh: chat_read (data-only)
+        // [Materi 10] Pesan dari chat yang SEDANG DIBUKA → tidak perlu pop-up,
+        // ruang chat sudah memperbarui dirinya lewat stream di atas.
+          final isChat = message.data['type'] == 'chat';
+          if (isChat && message.data['chat_id'] == '${ChatRoomScreen.activeChatId}') return;
 
     await _localNotif.show(
-      id: notification.hashCode,
+      // [Materi 10] id sama per chat → notifikasi chat yang sama saling menggantikan
+      id: isChat
+          ? 100000 + (int.tryParse('${message.data['chat_id']}') ?? 0)
+          : notification.hashCode,
+
       title: notification.title,
       body: notification.body,
       notificationDetails: NotificationDetails(
@@ -175,9 +184,19 @@ class NotificationService {
   /// Buka halaman detail notifikasi.
   static void _openDetail(Map<String, dynamic> data) {
     void push() {
-      navigatorKey.currentState?.push(
-        MaterialPageRoute(builder: (_) => NotificationDetailScreen(data: data)),
-      );
+      final Widget page;
+      if (data['type'] == 'chat') {
+        final chatId = int.parse('${data['chat_id']}');
+        if (ChatRoomScreen.activeChatId == chatId) return; // sudah terbuka
+        page = ChatRoomScreen(
+          chatId: chatId,
+          title: '${data['chat_title'] ?? data['title']}',
+          avatarSeed: int.tryParse('${data['sender_id']}') ?? chatId,
+        );
+      } else {
+        page = NotificationDetailScreen(data: data);
+      }
+      navigatorKey.currentState?.push(MaterialPageRoute(builder: (_) => page));
     }
 
     // Jika Navigator belum siap (aplikasi baru start), tunggu frame pertama.
