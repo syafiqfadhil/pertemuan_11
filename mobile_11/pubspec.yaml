@@ -42,6 +42,11 @@ dependencies:
   url_launcher: ^6.3.3 # [Materi 10] tombol telepon di ruang chat
   firebase_storage: ^14.1.0
   image_picker: ^1.2.4
+  geolocator: ^14.0.1   # [Materi 12] posisi GPS + izin lokasi
+  flutter_map: ^8.4.0   # [Materi 12] peta OpenStreetMap (tanpa API key)
+  latlong2: ^0.10.1     # [Materi 12] tipe LatLng untuk flutter_map
+  geocoding: ^5.1.0     # [Materi 12] koordinat → nama jalan
+
 
 dev_dependencies:
   flutter_test:
